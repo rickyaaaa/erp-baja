@@ -5,12 +5,23 @@ namespace App\Modules\Core\Http;
 use App\Modules\Core\Data\Store;
 use App\Modules\Core\Support\Period;
 use App\Modules\Reporting\Services\Metrics;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\Request;
 
 class DashboardController
 {
     /** Tiap peran mendapat view sendiri; data di luar haknya tidak pernah diambil. */
-    public function __invoke()
+    public function __invoke(Request $request, AuthController $auth)
     {
+        $user = $request->user();
+        if ($user === null) {
+            if ($request->expectsJson()) {
+                throw new AuthenticationException;
+            }
+
+            return $auth->login();
+        }
+
         $period = Period::fromRequest();
         $booked = Metrics::booked($period);
         $previous = Metrics::booked($period->previous());
@@ -21,7 +32,7 @@ class DashboardController
             'salesChange' => $before > 0 ? ($sales - $before) / $before * 100 : null,
         ];
 
-        return match (auth()->user()->role) {
+        return match ($user->role) {
             'owner' => view('dashboard.owner', $data + [
                 'gross' => $booked->sum('total') - $booked->sum('total_cost'), 'monthly' => Metrics::monthly(),
                 'inventory' => Metrics::inventoryValue(), 'payables' => Metrics::payables(), 'commission' => ($month = Store::commissions()->where('period', now()->format('Y-m')))->sum('commission_amount'),

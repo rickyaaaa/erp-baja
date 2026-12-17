@@ -12,6 +12,9 @@ class AccountReady
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user();
+        if ($user === null) {
+            return $next($request);
+        }
         if (! $user->is_active) {
             Auth::logout();
             $request->session()->invalidate();

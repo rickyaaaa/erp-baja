@@ -58,9 +58,11 @@ class FrontEndTest extends TestCase
         return $id;
     }
 
-    public function test_tamu_selalu_diarahkan_ke_halaman_masuk(): void
+    public function test_beranda_tamu_langsung_memuat_form_masuk(): void
     {
-        $this->get('/')->assertRedirect('/masuk');
+        $this->get('/')->assertOk()->assertSee('Masuk ke akun Anda');
+        $this->getJson('/')->assertUnauthorized();
+        $this->get('/penjualan')->assertRedirect('/masuk');
         $this->get('/masuk')->assertOk()->assertSee('Masuk ke akun Anda');
         $this->get('/lupa-password')->assertOk();
     }

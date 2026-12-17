@@ -28,7 +28,7 @@ Route::middleware(['auth', AccountReady::class])->group(function () {
     Route::post('ganti-password', [AuthController::class, 'updatePassword'])->name('password.update');
     Route::get('profil', [AuthController::class, 'profile'])->name('profile');
     Route::post('profil', [AuthController::class, 'saveProfile'])->name('profile.save');
-    Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/', DashboardController::class)->withoutMiddleware('auth')->name('dashboard');
 
     Route::controller(SalesController::class)->prefix('penjualan')->name('sales.')->group(function () {
         Route::get('/', 'index')->name('index')->can('sales.view');
