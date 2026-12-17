@@ -1,0 +1,5 @@
+<x-panel :title="$e ? 'Ubah karyawan' : 'Karyawan baru'" :action="route('employees.save', $e?->id)">
+    <x-input label="Nama" name="name" :value="$e?->name" wrap="sm:col-span-2" /><x-select label="Jabatan" name="position" :options="array_combine($o = ['Sales', 'Admin Kantor', 'Kepala Gudang', 'Sopir', 'Staf Gudang'], $o)" :value="$e?->position" placeholder="Pilih jabatan" /><x-branch-select :options="$branches" :value="$e?->branch_id ?? 1" />
+    <x-input label="Telepon" name="phone" type="tel" :value="$e?->phone" /><x-input label="Komisi" name="commission_rate" type="number" min="0" max="100" step="0.05" suffix="%" :value="$e?->commission_rate ?? config('retailops.commission_rate')" hint="Dari nilai penjualan. Isi 0 bila tidak dapat komisi." />
+    <x-input label="Tanggal bergabung" name="joined_at" type="date" :value="($e?->joined_at ?? today())->format('Y-m-d')" /><x-toggle label="Karyawan aktif" name="is_active" :checked="$e?->is_active ?? true" class="sm:col-span-2" />
+</x-panel>

@@ -1,0 +1,7 @@
+<x-app-layout title="Laporan komisi">
+    <x-page-header title="Laporan komisi" description="Komisi enam bulan terakhir per karyawan."><x-slot:actions>@include('reports.actions')</x-slot:actions></x-page-header>
+    <div class="card card-flush overflow-x-auto"><table class="dt dt-sticky"><thead><tr><th>Karyawan</th>@foreach ($months as $m)<th class="num">{{ tanggal($m.'-01', 'M Y') }}</th>@endforeach<th class="num">Total</th><th class="num">Belum dibayar</th></tr></thead>
+        <tbody>@foreach ($rows as $r)<tr><td class="min-w-40"><span class="font-medium">{{ $r->employee->name }}</span>@if (App\Modules\Core\Support\BranchContext::multi())<span class="block text-xs text-ink-2">{{ $r->employee->branch->name }}</span>@endif</td>@foreach ($months as $m)<td class="num">{{ rupiah($r->months[$m] ?? 0, false) }}</td>@endforeach<td class="num font-medium">{{ rupiah($r->total, false) }}</td><td class="num">{{ rupiah($r->unpaid, false) }}</td></tr>@endforeach</tbody>
+        <tfoot><tr><td>Total</td>@foreach ($months as $m)<td class="num">{{ rupiah($rows->sum(fn ($r) => $r->months[$m] ?? 0), false) }}</td>@endforeach<td class="num">{{ rupiah($rows->sum('total'), false) }}</td><td class="num">{{ rupiah($rows->sum('unpaid'), false) }}</td></tr></tfoot></table></div>
+    <p class="text-sm text-ink-2">Angka dalam Rupiah. Persetujuan dan pencairan ada di menu <a class="link" href="{{ route('commissions.index') }}">Komisi</a>.</p>
+</x-app-layout>

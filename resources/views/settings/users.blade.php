@@ -1,0 +1,10 @@
+<x-app-layout title="Pengguna">
+    <x-page-header title="Pengguna" description="Akun yang dinonaktifkan tidak bisa masuk, tetapi riwayatnya tetap tersimpan."><x-slot:actions><x-button variant="primary" icon="plus" data-drawer :href="route('users.form')">Pengguna baru</x-button></x-slot:actions></x-page-header>
+    <x-data-table :table="$table" search="Cari nama atau email">
+        @foreach ($table->rows as $u)
+            <tr><td data-m="title"><a class="link" data-drawer href="{{ route('users.form', $u->id) }}">{{ $u->name }}</a>@if ($u->id === auth()->id())<span class="ml-1.5 text-ink-2">(Anda)</span>@endif</td><td class="max-lg:hidden">{{ $u->email }}</td><td data-m="meta">{{ App\Models\User::ROLES[$u->role] }}</td>@if (App\Modules\Core\Support\BranchContext::multi())<td class="max-lg:hidden">{{ $u->branch?->name ?? 'Semua cabang' }}</td>@endif<td data-m="extra" class="whitespace-nowrap text-ink-2">{{ $u->last_login_at ? waktu($u->last_login_at) : 'Belum pernah masuk' }}</td><td data-m="badge"><x-badge :status="$u->is_active ? 'aktif' : 'nonaktif'" /></td>
+                <td data-m="action" class="num"><x-row-menu :id="'usr-'.$u->id" :label="'Aksi '.$u->name"><a class="menu-item" data-drawer href="{{ route('users.form', $u->id) }}"><x-icon name="pencil" />Ubah</a><a class="menu-item" data-drawer href="{{ route('users.password', $u->id) }}"><x-icon name="key-round" />Reset password</a>
+                    @if ($u->id !== auth()->id() && ! ($u->role === 'owner' && $owners < 2))@if ($u->is_active)<x-confirm-button :action="route('users.toggle', $u->id)" menu danger icon="lock" title="Nonaktifkan akun ini?" :text="$u->name.' langsung keluar dan tidak bisa masuk lagi sampai diaktifkan.'" ok="Nonaktifkan">Nonaktifkan</x-confirm-button>@else<x-confirm-button :action="route('users.toggle', $u->id)" menu icon="rotate-ccw" title="Aktifkan kembali?" :text="$u->name.' bisa masuk dengan password sebelumnya.'" ok="Aktifkan">Aktifkan</x-confirm-button>@endif @endif</x-row-menu></td></tr>
+        @endforeach
+    </x-data-table>
+</x-app-layout>
