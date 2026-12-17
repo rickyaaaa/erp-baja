@@ -55,11 +55,11 @@ Aplikasi berjalan sebagai **satu toko**. Menu cabang, transfer stok, dan laporan
 
 ## Deploy Hostinger
 
-Cron Hostinger memeriksa `main` di GitHub setiap menit dan membangun versi baru di direktori privat. Setiap push ke `main` memicu workflow **Deploy ERP Baja to Hostinger**, yang menunggu dan memverifikasi commit yang aktif melalui `/up`. Push yang berdekatan dapat digantikan oleh commit terbaru. Jika pemeriksaan setelah aktivasi gagal, launcher mengaktifkan kembali versi sebelumnya.
+Cron Hostinger memeriksa `main` di GitHub setiap menit dan membangun versi baru di direktori privat. Launcher memverifikasi commit yang aktif melalui `/up` dan menulis log ke `~/apps/erp-baja-deploy/deploy.log`. Push yang berdekatan dapat digantikan oleh commit terbaru. Jika pemeriksaan setelah aktivasi gagal, launcher mengaktifkan kembali versi sebelumnya.
 
-`.env`, database SQLite, serta direktori `storage` tetap berada di `~/apps/erp-baja`. Setiap deploy membuat dan memeriksa backup SQLite di `~/apps/erp-baja-deploy/backups` sebelum mengaktifkan versi baru. Workflow berhenti jika ada migrasi database yang tertunda. Untuk perubahan skema, lakukan migrasi terpisah dengan backup yang sudah diperiksa, lalu jalankan ulang deployment. Jangan menjalankan seeder pada database situs yang sudah terisi.
+`.env`, database SQLite, serta direktori `storage` tetap berada di `~/apps/erp-baja`. Setiap deploy membuat dan memeriksa backup SQLite di `~/apps/erp-baja-deploy/backups` sebelum mengaktifkan versi baru. Deploy berhenti jika ada migrasi database yang tertunda. Untuk perubahan skema, lakukan migrasi terpisah dengan backup yang sudah diperiksa. Cron akan mencoba kembali sesudah jeda percobaan lima menit. Jangan menjalankan seeder pada database situs yang sudah terisi.
 
-File `deploy/hostinger/deploy.sh` dipasang sebagai launcher privat di `~/apps/erp-baja-deploy/deploy.sh`. File `deploy/hostinger/index.php` dipasang sebagai pengarah rilis di `public_html/index.php`. Perubahan pada kedua file infrastruktur tersebut diterapkan lewat SSH secara terpisah. Kode aplikasi dan aset Vite mengikuti workflow GitHub.
+File `deploy/hostinger/deploy.sh` dipasang sebagai launcher privat di `~/apps/erp-baja-deploy/deploy.sh`. File `deploy/hostinger/index.php` dipasang sebagai pengarah rilis di `public_html/index.php`. Perubahan pada kedua file infrastruktur tersebut diterapkan lewat SSH secara terpisah. Kode aplikasi dan aset Vite mengikuti branch `main`.
 
 ## Sebelum dipakai sungguhan
 
