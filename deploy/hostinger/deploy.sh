@@ -2,13 +2,6 @@
 set -euo pipefail
 umask 077
 
-if [[ ${SSH_ORIGINAL_COMMAND:-} =~ ^deploy\ ([a-f0-9]{40})$ ]]; then
-    revision=${BASH_REMATCH[1]}
-else
-    echo 'This SSH key only accepts: deploy <commit SHA>.' >&2
-    exit 1
-fi
-
 state="$HOME/apps/erp-baja"
 deployment="$HOME/apps/erp-baja-deploy"
 site="$HOME/domains/erp.ricksitestudio.com/public_html"
@@ -19,30 +12,34 @@ database="$state/database/database.sqlite"
 environment="$state/.env"
 
 exec 9>"$deployment/deploy.lock"
-flock -w 120 9
+flock -n 9 || exit 0
 
 [[ -f $site/index.php && -d $site/build/assets && -L $deployment/current ]]
 [[ -f $database && -f $environment ]]
 [[ $(stat -c '%a' "$environment") == 600 && $(stat -c '%a' "$database") == 600 ]]
 [[ $(git -C "$state" remote get-url origin) == https://github.com/rickyaaaa/erp-baja.git ]]
 
-git -C "$state" fetch --no-tags origin refs/heads/main
-latest=$(git -C "$state" rev-parse FETCH_HEAD)
-if [[ $revision != "$latest" ]]; then
-    if git -C "$state" merge-base --is-ancestor "$revision" "$latest"; then
-        echo "A newer main commit superseded $revision."
-        exit 0
-    fi
-    echo 'The requested commit is not the current GitHub main.' >&2
-    exit 1
-fi
-
+remote=$(git -C "$state" ls-remote --exit-code origin refs/heads/main)
+revision=${remote%%$'\t'*}
+[[ $revision =~ ^[a-f0-9]{40}$ ]]
 previous=$(readlink "$deployment/current")
-if [[ -f $previous/.revision && $(<"$previous/.revision") == "$revision" ]]; then
-    echo "Already deployed: $revision"
+active=$(git -C "$state" rev-parse HEAD)
+if [[ -f $previous/.revision ]]; then
+    active=$(<"$previous/.revision")
+fi
+if [[ $active == "$revision" ]]; then
     exit 0
 fi
 
+attempt_file="$deployment/last-attempt"
+if [[ -f $attempt_file && $(<"$attempt_file") == "$revision" ]] \
+    && (( $(date +%s) - $(stat -c %Y "$attempt_file") < 300 )); then
+    exit 0
+fi
+
+git -C "$state" fetch --no-tags origin refs/heads/main
+revision=$(git -C "$state" rev-parse FETCH_HEAD)
+printf '%s\n' "$revision" > "$attempt_file"
 release=$(mktemp -d "$deployment/releases/$revision.XXXXXX")
 switched=false
 

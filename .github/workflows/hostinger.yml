@@ -13,34 +13,30 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 12
     environment:
       name: erp-production
       url: https://erp.ricksitestudio.com/
     steps:
-      - name: Deploy the pushed commit and check the live site
-        env:
-          DEPLOY_KEY: ${{ secrets.ERP_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ vars.ERP_SSH_KNOWN_HOSTS }}
-          SSH_HOST: ${{ vars.ERP_SSH_HOST }}
-          SSH_PORT: ${{ vars.ERP_SSH_PORT }}
-          SSH_USER: ${{ vars.ERP_SSH_USER }}
+      - name: Wait for Hostinger to publish the pushed commit
         shell: bash
         run: |
           set -euo pipefail
-          : "${DEPLOY_KEY:?Missing environment secret ERP_SSH_KEY}"
-          : "${SSH_KNOWN_HOSTS:?Missing pinned Hostinger SSH host key}"
-          : "${SSH_HOST:?Missing Hostinger SSH host}"
-          : "${SSH_PORT:?Missing Hostinger SSH port}"
-          : "${SSH_USER:?Missing Hostinger SSH user}"
-          umask 077
-          ssh_dir=$(mktemp -d)
-          trap 'rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
-          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$ssh_dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          unset DEPLOY_KEY
-          ssh -T -i "$ssh_dir/key" -p "$SSH_PORT" \
-            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o ConnectTimeout=15 \
-            -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
-            "$SSH_USER@$SSH_HOST" "deploy $GITHUB_SHA"
+          url=https://erp.ricksitestudio.com
+          for attempt in {1..40}; do
+            if curl -fsS --max-time 8 -D - -o /dev/null "$url/up?ci=$GITHUB_RUN_ID-$attempt" \
+                | tr -d '\r' | grep -Fix "x-erp-release: $GITHUB_SHA" >/dev/null \
+                && curl -fsS --max-time 8 -o /dev/null "$url/"; then
+              echo "Verified live commit: $GITHUB_SHA"
+              exit 0
+            fi
+            if latest=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main); then
+              if [[ ${latest%%$'\t'*} != "$GITHUB_SHA" ]]; then
+                echo 'A newer push superseded this commit.'
+                exit 0
+              fi
+            fi
+            sleep 12
+          done
+          echo 'Hostinger did not publish this revision. Check the ERP cron job output in hPanel.' >&2
+          exit 1

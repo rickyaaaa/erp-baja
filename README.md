@@ -55,7 +55,7 @@ Aplikasi berjalan sebagai **satu toko**. Menu cabang, transfer stok, dan laporan
 
 ## Deploy Hostinger
 
-Push ke `main` menjalankan workflow **Deploy ERP Baja to Hostinger** untuk `https://erp.ricksitestudio.com/`. Workflow membuka koneksi dengan kunci SSH khusus untuk environment `erp-production`. Launcher di Hostinger memeriksa commit terbaru, memasang dependensi dan membangun Vite di direktori privat, lalu memeriksa versi yang aktif melalui `/up`. Jika pemeriksaan gagal, launcher mengaktifkan versi sebelumnya.
+Cron Hostinger memeriksa `main` di GitHub setiap menit dan membangun versi baru di direktori privat. Setiap push ke `main` memicu workflow **Deploy ERP Baja to Hostinger**, yang menunggu dan memverifikasi commit yang aktif melalui `/up`. Push yang berdekatan dapat digantikan oleh commit terbaru. Jika pemeriksaan setelah aktivasi gagal, launcher mengaktifkan kembali versi sebelumnya.
 
 `.env`, database SQLite, serta direktori `storage` tetap berada di `~/apps/erp-baja`. Setiap deploy membuat dan memeriksa backup SQLite di `~/apps/erp-baja-deploy/backups` sebelum mengaktifkan versi baru. Workflow berhenti jika ada migrasi database yang tertunda. Untuk perubahan skema, lakukan migrasi terpisah dengan backup yang sudah diperiksa, lalu jalankan ulang deployment. Jangan menjalankan seeder pada database situs yang sudah terisi.
 
