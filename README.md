@@ -53,6 +53,14 @@ Aplikasi berjalan sebagai **satu toko**. Menu cabang, transfer stok, dan laporan
 | `resources/css/app.css` | Token desain dan komponen Tailwind |
 | `resources/views/components` | Komponen Blade yang dipakai ulang |
 
+## Deploy Hostinger
+
+Push ke `main` menjalankan workflow **Deploy ERP Baja to Hostinger** untuk `https://erp.ricksitestudio.com/`. Workflow membuka koneksi dengan kunci SSH khusus untuk environment `erp-production`. Launcher di Hostinger memeriksa commit terbaru, memasang dependensi dan membangun Vite di direktori privat, lalu memeriksa versi yang aktif melalui `/up`. Jika pemeriksaan gagal, launcher mengaktifkan versi sebelumnya.
+
+`.env`, database SQLite, serta direktori `storage` tetap berada di `~/apps/erp-baja`. Setiap deploy membuat dan memeriksa backup SQLite di `~/apps/erp-baja-deploy/backups` sebelum mengaktifkan versi baru. Workflow berhenti jika ada migrasi database yang tertunda. Untuk perubahan skema, lakukan migrasi terpisah dengan backup yang sudah diperiksa, lalu jalankan ulang deployment. Jangan menjalankan seeder pada database situs yang sudah terisi.
+
+File `deploy/hostinger/deploy.sh` dipasang sebagai launcher privat di `~/apps/erp-baja-deploy/deploy.sh`. File `deploy/hostinger/index.php` dipasang sebagai pengarah rilis di `public_html/index.php`. Perubahan pada kedua file infrastruktur tersebut diterapkan lewat SSH secara terpisah. Kode aplikasi dan aset Vite mengikuti workflow GitHub.
+
 ## Sebelum dipakai sungguhan
 
 `Store` memuat seluruh transaksi ke memori di setiap halaman. Ini cukup untuk ribuan dokumen di prototype, tetapi daftar dan laporan perlu diganti dengan query berhalaman sebelum dipakai dengan data toko sebenarnya. Pindahkan juga database ke MySQL atau PostgreSQL, dan ganti semua akun contoh.
