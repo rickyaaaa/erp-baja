@@ -22,7 +22,12 @@
             @if ($inv->status === 'draft')
                 @can('sales.create')
                     <x-button icon="pencil" :href="route('sales.edit', $inv->id)">Ubah</x-button>
-                    <x-confirm-button :action="route('sales.issue', $inv->id)" variant="primary" icon="send" title="Terbitkan invoice?" text="Stok langsung berkurang dan komisi tercatat." ok="Terbitkan">Terbitkan invoice</x-confirm-button>
+                    @php $low = auth()->user()->can('view-margin') ? App\Modules\Sales\Services\SalesService::lowMargin($inv) : []; @endphp
+                    @if ($low)
+                        <x-confirm-button :action="route('sales.issue', [$inv->id, 'margin_confirmed' => 1])" variant="primary" icon="send" title="Margin di bawah target. Tetap terbitkan?" :text="'Margin '.implode(', ', $low).' di bawah target. Stok langsung berkurang dan komisi tercatat.'" ok="Tetap terbitkan">Terbitkan invoice</x-confirm-button>
+                    @else
+                        <x-confirm-button :action="route('sales.issue', $inv->id)" variant="primary" icon="send" title="Terbitkan invoice?" text="Stok langsung berkurang dan komisi tercatat." ok="Terbitkan">Terbitkan invoice</x-confirm-button>
+                    @endif
                 @endcan
             @elseif ($issued)
                 @if ($inv->delivery)<x-button icon="truck" :href="route('deliveries.show', $inv->delivery->id)">Surat jalan</x-button>

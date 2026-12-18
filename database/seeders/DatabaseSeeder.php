@@ -14,7 +14,7 @@ use RuntimeException;
 class DatabaseSeeder extends Seeder
 {
     private const TABLES = [
-        'audit_logs', 'settings', 'document_sequences', 'stock_transfer_items', 'stock_transfers', 'expenses', 'commission_records', 'delivery_note_items', 'delivery_notes',
+        'audit_logs', 'settings', 'document_sequences', 'stock_opname_items', 'stock_opnames', 'stock_transfer_items', 'stock_transfers', 'expenses', 'commission_records', 'delivery_note_items', 'delivery_notes',
         'receivable_payments', 'sales_invoice_items', 'sales_invoices', 'payable_payments', 'supplier_payables', 'supplier_prices', 'purchase_order_items', 'purchase_orders',
         'stock_movements', 'stocks', 'product_variants', 'products', 'units', 'categories', 'suppliers', 'customers', 'employees', 'users', 'branches',
     ];
@@ -105,7 +105,7 @@ class DatabaseSeeder extends Seeder
 
     private function transactions(DemoDataset $d): void
     {
-        $ids = ['Pembelian' => [], 'Penjualan' => [], 'Transfer' => []];
+        $ids = ['Pembelian' => [], 'Penjualan' => [], 'Transfer' => [], 'Stok opname' => []];
         $status = fn ($p) => $this->pick($p, 'payment_date amount method reference_number note') + ['created_by' => $p->user->id];
 
         foreach (array_reverse($d->purchases, true) as $po) {
@@ -155,6 +155,14 @@ class DatabaseSeeder extends Seeder
             $this->add('stock_transfers', $this->pick($t, 'id from_branch_id to_branch_id transfer_number transfer_date status note') + ['created_by' => $t->creator->id], $t->transfer_date);
             foreach ($t->items as $i) {
                 $this->add('stock_transfer_items', ['stock_transfer_id' => $t->id, 'variant_id' => $i->variant->id, 'qty' => $i->qty], $t->transfer_date);
+            }
+        }
+
+        foreach ($d->opnames as $o) {
+            $ids['Stok opname'][$o->opname_number] = $o->id;
+            $this->add('stock_opnames', $this->pick($o, 'id branch_id opname_number status decided_at') + ['rejection_reason' => null, 'created_by' => $o->creator->id, 'decided_by' => $o->decider?->id], $o->created_at);
+            foreach ($o->items as $i) {
+                $this->add('stock_opname_items', ['stock_opname_id' => $o->id, 'variant_id' => $i->variant->id] + $this->pick($i, 'system_qty counted_qty diff reason'), $o->created_at);
             }
         }
 

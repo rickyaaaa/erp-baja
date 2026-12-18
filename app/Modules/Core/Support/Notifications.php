@@ -26,6 +26,13 @@ class Notifications
         if ($user->can('stock.card') && $n = Metrics::lowStock()->count()) {
             $out[] = ['icon' => 'package', 'urgent' => false, 'title' => "$n stok menipis", 'text' => BranchContext::multi() ? 'Pesan ke supplier atau transfer cabang' : 'Pesan lagi ke supplier', 'url' => route('stock.index', ['status' => 'menipis'])];
         }
+        if ($user->can('stock.adjust') && ($waiting = Store::opnames()->where('status', 'pending'))->isNotEmpty()) {
+            $n = $waiting->count();
+            $url = $n === 1 ? route('opnames.show', $waiting->first()->id) : route('opnames.index', ['status' => 'pending']);
+            $out[] = $user->can('stock.approve')
+                ? ['icon' => 'clipboard-check', 'urgent' => true, 'title' => "$n stok opname menunggu persetujuan", 'text' => 'Stok baru berubah setelah Anda setujui', 'url' => $url]
+                : ['icon' => 'clipboard-check', 'urgent' => false, 'title' => "$n stok opname menunggu owner", 'text' => 'Stok belum berubah sampai disetujui', 'url' => $url];
+        }
         if ($n = Metrics::lateDeliveries()->count()) {
             $out[] = ['icon' => 'truck', 'urgent' => false, 'title' => "$n pengiriman belum dikonfirmasi", 'text' => 'Sudah dikirim, belum ditandai diterima', 'url' => route('deliveries.index', ['status' => 'tertunda'])];
         }

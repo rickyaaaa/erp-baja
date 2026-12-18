@@ -15,6 +15,7 @@ class Navigation
             ['Stok', 'package', [
                 ['Daftar stok', 'stock.index', 'stock.view', ['stock.index', 'stock.card']],
                 ['Stok opname', 'stock.opname', 'stock.adjust'],
+                ['Riwayat opname', 'opnames.index', 'stock.adjust', 'opnames.*'],
                 ['Transfer cabang', 'transfers.index', 'stock.transfer', 'transfers.*'],
             ]],
         ],

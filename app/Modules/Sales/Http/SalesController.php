@@ -101,7 +101,7 @@ class SalesController
         $id = Store::write(function () use ($in, $id, $then) {
             $id = SalesService::save($in, $id);
             if ($then !== 'draft') {
-                SalesService::issue($id);
+                SalesService::issue($id, request()->boolean('margin_confirmed'));
                 if ($in['paid'] > 0) {
                     SalesService::pay($id, ['amount' => $in['paid'], 'payment_date' => $in['invoice_date'], 'method' => $in['method'] ?? 'cash']);
                 }
@@ -119,7 +119,7 @@ class SalesController
     public function issue(int $id)
     {
         $inv = $this->find($id);
-        SalesService::issue($id);
+        SalesService::issue($id, request()->boolean('margin_confirmed'));
 
         return Reply::ok("Invoice $inv->invoice_number terbit. Stok sudah berkurang.");
     }

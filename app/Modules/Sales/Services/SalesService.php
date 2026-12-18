@@ -90,19 +90,47 @@ class SalesService
         }
     }
 
-    /** Draft menjadi invoice: stok keluar, HPP dikunci, komisi tercatat. */
-    public static function issue(int $id): void
+    /** Margin baris di bawah target varian. Toleransi 0,05 poin sama dengan pratinjau di browser. */
+    public static function belowTarget(float $subtotal, float $cost, ?float $target): bool
     {
-        Store::write(function () use ($id) {
+        return $subtotal > 0 && $target !== null && ($subtotal - $cost) / $subtotal * 100 < $target - 0.05;
+    }
+
+    /** Nama barang di invoice yang marginnya di bawah target, dihitung dengan harga modal rata-rata terkini. */
+    public static function lowMargin(object $inv): array
+    {
+        return collect($inv->items)->filter(fn ($i) => self::belowTarget($i->subtotal, $i->qty * $i->variant->average_cost_price, $i->variant->target_margin_percent))
+            ->map(fn ($i) => $i->variant->product->name.' '.Store::spec($i->variant))->values()->all();
+    }
+
+    /**
+     * Draft menjadi invoice: stok keluar, HPP dikunci, komisi tercatat.
+     * Peran yang melihat margin harus mengonfirmasi bila ada baris di bawah target.
+     */
+    public static function issue(int $id, bool $marginConfirmed = false): void
+    {
+        Store::write(function () use ($id, $marginConfirmed) {
             $inv = Ledger::lock('sales_invoices', $id);
             self::expect($inv->status === 'draft');
             $customer = Store::data()->customers[$inv->customer_id];
             $cost = 0;
+            $low = [];
             foreach (DB::table('sales_invoice_items')->where('sales_invoice_id', $id)->orderBy('id')->get() as $i) {
-                $unit = (float) DB::table('product_variants')->where('id', $i->variant_id)->value('average_cost_price');
+                $variant = DB::table('product_variants')->where('id', $i->variant_id)->first(['average_cost_price', 'target_margin_percent']);
+                $unit = (float) $variant->average_cost_price;
+                if (self::belowTarget((float) $i->subtotal, $unit * $i->qty, $variant->target_margin_percent === null ? null : (float) $variant->target_margin_percent)) {
+                    $v = Store::data()->variants[$i->variant_id];
+                    $low[] = $v->product->name.' '.Store::spec($v);
+                }
                 Ledger::update('sales_invoice_items', $i->id, ['cost_price_snapshot' => $unit]);
                 Ledger::move($inv->branch_id, $i->variant_id, 'out', -$i->qty, 'sales_invoice', $id, $customer->name);
                 $cost += $unit * $i->qty;
+            }
+            if ($low && auth()->user()?->can('view-margin')) {
+                if (! $marginConfirmed) {
+                    Ledger::fail('Margin '.implode(', ', $low).' di bawah target. Centang konfirmasi kalau tetap ingin menerbitkan.', 'margin_confirmed');
+                }
+                Ledger::audit('margin_rendah', 'sales_invoice', $id, $inv->invoice_number, null, count($low).' baris di bawah target');
             }
             Ledger::update('sales_invoices', $id, ['status' => 'terkirim', 'total_cost' => $cost]);
 

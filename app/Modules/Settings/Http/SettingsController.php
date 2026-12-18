@@ -18,6 +18,8 @@ class SettingsController
     public const ACTIONS = [
         'login' => ['Login', 'neutral'], 'gagal_login' => ['Login gagal', 'danger'], 'tolak_akses' => ['Akses ditolak', 'danger'], 'ubah_harga_beli' => ['Harga beli', 'warning'],
         'ubah_harga_jual' => ['Harga jual', 'warning'], 'pembayaran' => ['Pembayaran', 'success'], 'nonaktifkan_pengguna' => ['Pengguna', 'info'],
+        'margin_rendah' => ['Margin di bawah target', 'warning'], 'opname_diajukan' => ['Opname diajukan', 'info'], 'opname_disetujui' => ['Opname disetujui', 'success'],
+        'opname_ditolak' => ['Opname ditolak', 'danger'],
     ];
 
     public function index()

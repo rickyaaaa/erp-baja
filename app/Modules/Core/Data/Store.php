@@ -97,6 +97,11 @@ class Store
         return self::scoped(self::data()->movements);
     }
 
+    public static function opnames(): Collection
+    {
+        return self::scoped(self::data()->opnames);
+    }
+
     public static function transfers(): Collection
     {
         $branch = BranchContext::id();

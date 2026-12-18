@@ -37,7 +37,12 @@
             <section class="card space-y-4 p-5">
                 <x-textarea label="Catatan" name="note" :value="$draft?->note" optional />
                 <div x-show="balance > 0 && party?.limit > 0 && (party?.owed ?? 0) + balance > party?.limit" x-cloak><x-alert variant="warning" title="Melewati batas kredit">Piutang pelanggan akan menjadi <span class="tabular-nums" x-text="$rp((party?.owed ?? 0) + balance)"></span>, batasnya <span class="tabular-nums" x-text="$rp(party?.limit)"></span>.</x-alert></div>
-                @if ($showMargin)<div x-show="lowCount > 0" x-cloak><x-alert variant="warning" title="Margin di bawah target"><span x-text="lowCount"></span> baris di bawah target margin. Penjualan tetap bisa disimpan.</x-alert></div>@endif
+                @if ($showMargin)
+                    <div class="field" x-show="lowCount > 0" x-cloak>
+                        <x-alert variant="warning" title="Margin di bawah target"><span x-text="lowCount"></span> baris di bawah target margin. Draft tetap bisa disimpan; untuk menerbitkan, centang konfirmasi di bawah.</x-alert>
+                        <label class="mt-3 flex items-start gap-3"><input type="checkbox" name="margin_confirmed" value="1" class="mt-0.5 size-4 shrink-0"><span class="text-sm">Saya paham marginnya di bawah target dan tetap ingin menerbitkan invoice ini.</span></label>
+                    </div>
+                @endif
             </section>
             <section class="card p-5">
                 <h2 class="text-lg">Ringkasan</h2>

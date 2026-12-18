@@ -66,6 +66,10 @@ Route::middleware(['auth', AccountReady::class])->group(function () {
         Route::get('transfer/baru', 'transferCreate')->name('transfers.create')->can('stock.transfer');
         Route::get('transfer/{id}', 'transferShow')->name('transfers.show')->can('stock.transfer')->whereNumber('id');
         Route::post('stok-opname', 'storeOpname')->name('stock.opname.store')->can('stock.adjust');
+        Route::get('stok-opname/riwayat', 'opnames')->name('opnames.index')->can('stock.adjust');
+        Route::get('stok-opname/{id}', 'opnameShow')->name('opnames.show')->can('stock.adjust')->whereNumber('id');
+        Route::post('stok-opname/{id}/setujui', 'approveOpname')->name('opnames.approve')->can('stock.approve')->whereNumber('id');
+        Route::post('stok-opname/{id}/tolak', 'rejectOpname')->name('opnames.reject')->can('stock.approve')->whereNumber('id');
         Route::post('transfer', 'storeTransfer')->name('transfers.store')->can('stock.transfer');
         Route::post('transfer/{id}/kirim', 'sendTransfer')->name('transfers.send')->can('stock.transfer')->whereNumber('id');
         Route::post('transfer/{id}/terima', 'receiveTransfer')->name('transfers.receive')->can('stock.transfer')->whereNumber('id');

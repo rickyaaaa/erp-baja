@@ -25,6 +25,7 @@ class FrontEndTest extends TestCase
         $ids = [
             'sales' => $invoice?->id, 'deliveries' => $invoice?->delivery->id, 'purchases' => Store::purchases()->firstWhere('status', 'dikirim')?->id ?? Store::purchases()->firstWhere('status', 'diterima_sebagian')?->id,
             'payables' => Store::payables()->first()?->id, 'transfers' => Store::transfers()->first()?->id, 'expenses' => Store::expenses()->first()?->id,
+            'opnames' => Store::opnames()->firstWhere('status', 'pending')?->id ?? Store::opnames()->first()?->id,
         ];
         $pages = [];
         foreach (Route::getRoutes() as $route) {

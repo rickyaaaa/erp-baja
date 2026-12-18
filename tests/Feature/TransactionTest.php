@@ -17,10 +17,11 @@ class TransactionTest extends TestCase
         return (float) DB::table('stocks')->where(['branch_id' => $branch, 'variant_id' => $variant])->value('qty_on_hand');
     }
 
-    /** Varian aktif dengan stok cukup di cabang itu. */
-    private function variant(int $branch = 1, float $min = 10): object
+    /** Varian aktif dengan stok cukup di cabang itu, di luar opname yang menunggu persetujuan. */
+    private function variant(int $branch = 1, float $min = 10, int $skip = 0): object
     {
-        $id = DB::table('stocks')->where('branch_id', $branch)->where('qty_on_hand', '>=', $min)->value('variant_id');
+        $waiting = DB::table('stock_opname_items')->join('stock_opnames', 'stock_opnames.id', '=', 'stock_opname_id')->where('status', 'pending')->pluck('variant_id');
+        $id = DB::table('stocks')->where('branch_id', $branch)->where('qty_on_hand', '>=', $min)->whereNotIn('variant_id', $waiting)->orderBy('variant_id')->skip($skip)->value('variant_id');
 
         return DB::table('product_variants')->find($id);
     }
@@ -178,8 +179,80 @@ class TransactionTest extends TestCase
 
         $this->submit(route('stock.opname.store'), ['branch_id' => 1, 'rows' => json_encode([['variant_id' => $v->id, 'count' => 1, 'reason' => null]])])->assertUnprocessable();
         $this->submit(route('stock.opname.store'), ['branch_id' => 1, 'rows' => json_encode([['variant_id' => $v->id, 'count' => 1, 'reason' => 'Barang rusak']])])->assertOk();
-        $this->assertEquals(1, $this->stock(1, $v->id));
+        $this->assertEquals(1, $this->stock(1, $v->id), 'opname owner langsung disetujui');
+        $this->assertSame('approved', DB::table('stock_opnames')->latest('id')->value('status'));
         $this->assertLedgerMatchesStock();
+    }
+
+    public function test_opname_gudang_menunggu_persetujuan_owner(): void
+    {
+        $this->loginAs(self::GUDANG);
+        $v = $this->variant();
+        $before = $this->stock(1, $v->id);
+        $row = fn ($count) => ['branch_id' => 1, 'rows' => json_encode([['variant_id' => $v->id, 'count' => $count, 'reason' => 'Selisih hitung fisik']])];
+
+        $this->submit(route('stock.opname.store'), $row($before - 2))->assertOk();
+        $id = (int) DB::table('stock_opnames')->max('id');
+        $this->assertSame('pending', DB::table('stock_opnames')->find($id)->status);
+        $this->assertEquals($before, $this->stock(1, $v->id), 'stok belum berubah sebelum disetujui');
+        $this->submit(route('stock.opname.store'), $row($before - 1))->assertUnprocessable();
+        $this->submit(route('opnames.approve', $id))->assertForbidden();
+        $this->get(route('opnames.show', $id))->assertOk()->assertSee('Menunggu owner menyetujui')->assertDontSee('Setujui dan sesuaikan stok');
+
+        // Penjualan sesudah jam hitung tetap terhitung: yang diterapkan selisihnya
+        $this->loginAs(self::OWNER);
+        $this->submit(route('sales.store'), $this->sale($v, ['margin_confirmed' => 1]))->assertOk();
+        $this->get(route('opnames.show', $id))->assertOk()->assertSee('Setujui dan sesuaikan stok');
+        $this->submit(route('opnames.approve', $id))->assertOk();
+        $this->assertEquals($before - 4, $this->stock(1, $v->id));
+        $this->assertSame(self::OWNER, (int) DB::table('stock_opnames')->find($id)->decided_by);
+        $this->submit(route('opnames.approve', $id))->assertUnprocessable();
+        $this->assertLedgerMatchesStock();
+
+        $this->loginAs(self::GUDANG);
+        $now = $this->stock(1, $v->id);
+        $this->submit(route('stock.opname.store'), $row($now + 1))->assertOk();
+        $id = (int) DB::table('stock_opnames')->max('id');
+        $this->loginAs(self::OWNER);
+        $this->submit(route('opnames.reject', $id))->assertUnprocessable();
+        $this->submit(route('opnames.reject', $id), ['rejection_reason' => 'Hitung ulang rak depan'])->assertOk();
+        $this->assertDatabaseHas('stock_opnames', ['id' => $id, 'status' => 'rejected', 'rejection_reason' => 'Hitung ulang rak depan']);
+        $this->assertEquals($now, $this->stock(1, $v->id), 'opname ditolak tidak mengubah stok');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'opname_ditolak', 'subject_id' => $id]);
+    }
+
+    public function test_terbit_dengan_margin_di_bawah_target_perlu_konfirmasi(): void
+    {
+        $this->loginAs(self::OWNER);
+        $v = $this->variant(skip: 1);
+        $before = $this->stock(1, $v->id);
+        // Di atas harga modal tetapi di bawah target margin
+        $price = ceil($v->average_cost_price * 1.02);
+        $low = fn (array $extra) => $this->sale($v, $extra + ['items' => json_encode([['variant_id' => $v->id, 'qty' => 2, 'unit_price' => $price, 'discount' => 0]])]);
+        $invoices = DB::table('sales_invoices')->count();
+
+        $this->submit(route('sales.store'), $low([]))->assertUnprocessable()->assertJsonValidationErrors('margin_confirmed');
+        $this->assertSame($invoices, DB::table('sales_invoices')->count(), 'tanpa konfirmasi tidak ada yang tersimpan');
+        $this->assertEquals($before, $this->stock(1, $v->id));
+
+        $this->submit(route('sales.store'), $low(['margin_confirmed' => 1]))->assertOk();
+        $id = (int) DB::table('sales_invoices')->max('id');
+        $this->assertSame('terkirim', DB::table('sales_invoices')->find($id)->status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'margin_rendah', 'subject_id' => $id]);
+
+        // Draft boleh disimpan; konfirmasinya diminta saat terbit
+        $this->submit(route('sales.store'), $low(['then' => 'draft']))->assertOk();
+        $draft = (int) DB::table('sales_invoices')->max('id');
+        $this->get(route('sales.show', $draft))->assertOk()->assertSee('Margin di bawah target. Tetap terbitkan?');
+        $this->submit(route('sales.issue', $draft))->assertUnprocessable();
+        $this->submit(route('sales.issue', [$draft, 'margin_confirmed' => 1]))->assertOk();
+        $this->assertSame('terkirim', DB::table('sales_invoices')->find($draft)->status);
+
+        // Varian yang marginnya di atas target tidak meminta konfirmasi
+        $healthy = DB::table('product_variants')->whereIn('id', DB::table('stocks')->where('branch_id', 1)->where('qty_on_hand', '>=', 10)->pluck('variant_id'))
+            ->whereRaw('(selling_price - average_cost_price) * 100 >= selling_price * target_margin_percent')->first();
+        $this->submit(route('sales.store'), $this->sale($healthy))->assertOk();
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'margin_rendah', 'subject_id' => DB::table('sales_invoices')->max('id')]);
     }
 
     public function test_komisi_disetujui_lalu_dibayar(): void

@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * @property-read array $payables
  * @property-read array $expenses
  * @property-read array $transfers
+ * @property-read array $opnames
  * @property-read array $movements
  * @property-read array $supplierPrices
  * @property-read array $sellingPriceLogs
@@ -272,13 +273,27 @@ class Snapshot
         return $rows;
     }
 
+    /** Terbaru lebih dulu. */
+    private function opnames(): array
+    {
+        $rows = $this->rows('stock_opnames', dates: ['decided_at', 'created_at'], query: fn ($q) => $q->orderByDesc('created_at')->orderByDesc('id'));
+        foreach ($rows as $o) {
+            $o->branch = $this->branches[$o->branch_id];
+            $o->creator = $this->users[$o->created_by];
+            $o->decider = $o->decided_by ? $this->users[$o->decided_by] : null;
+        }
+        $this->children($rows, 'stock_opname_items', 'stock_opname_id', 'items', ['system_qty', 'counted_qty', 'diff']);
+
+        return $rows;
+    }
+
     /** Terbaru lebih dulu, dengan saldo berjalan per cabang + varian. */
     private function movements(): array
     {
         $rows = $this->rows('stock_movements', ['qty', 'unit_cost'], ['occurred_at'], query: fn ($q) => $q->orderBy('occurred_at')->orderBy('id'));
         $numbers = [
             'purchase_order' => DB::table('purchase_orders')->pluck('po_number', 'id'), 'sales_invoice' => DB::table('sales_invoices')->pluck('invoice_number', 'id'),
-            'stock_transfer' => DB::table('stock_transfers')->pluck('transfer_number', 'id'),
+            'stock_transfer' => DB::table('stock_transfers')->pluck('transfer_number', 'id'), 'stock_opname' => DB::table('stock_opnames')->pluck('opname_number', 'id'),
         ];
         $balance = [];
         foreach ($rows as $m) {

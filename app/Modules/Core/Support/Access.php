@@ -32,6 +32,7 @@ class Access
         'stock.view' => self::ALL,
         'stock.card' => ['owner', 'admin_kantor', 'kepala_gudang'],
         'stock.adjust' => ['owner', 'kepala_gudang'],
+        'stock.approve' => ['owner'],
         'stock.transfer' => ['owner', 'kepala_gudang'],
 
         'deliveries.view' => self::ALL,

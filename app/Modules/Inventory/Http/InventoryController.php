@@ -53,11 +53,57 @@ class InventoryController
     {
         $branch = BranchContext::id() ?? 1;
 
+        $pending = collect(Store::data()->opnames)->where('branch_id', $branch)->where('status', 'pending');
+
         return view('inventory.opname', [
             'branch' => Store::data()->branches[$branch],
             'categories' => collect(Store::data()->categories)->pluck('name', 'id')->all(),
             'rows' => Store::stocks()->where('branch_id', $branch)->values(),
+            'pending' => $pending->values(),
+            // Varian yang masih menunggu keputusan tidak bisa dihitung ulang
+            'locked' => $pending->flatMap(fn ($o) => collect($o->items)->mapWithKeys(fn ($i) => [$i->variant_id => $o->opname_number]))->all(),
         ]);
+    }
+
+    public function opnames()
+    {
+        $table = Table::make(Store::opnames(), 'opname')
+            ->columns([
+                ['Opname', 'opname_number'], ['Tanggal', 'created_at', 'sort' => true], BranchContext::multi() ? ['Cabang', 'branch.name'] : null,
+                ['Dihitung oleh', 'creator.name', 'class' => 'max-lg:hidden'], ['Selisih', null, 'class' => 'max-lg:hidden'],
+                ['Status', 'status', 'export' => fn ($r) => Status::get('opname.'.$r->status)[0]],
+            ])
+            ->search('opname_number', 'creator.name')->filter('status', 'Status', Status::options('opname.pending', 'opname.approved', 'opname.rejected'))
+            ->dates('created_at')->sortBy('created_at', 'desc')->build();
+
+        return view('inventory.opnames', compact('table'));
+    }
+
+    private function findOpname(int $id): object
+    {
+        return Store::opnames()->get($id) ?? abort(404);
+    }
+
+    public function opnameShow(int $id)
+    {
+        return view('inventory.opname-show', ['o' => $this->findOpname($id)]);
+    }
+
+    public function approveOpname(int $id)
+    {
+        $o = $this->findOpname($id);
+        InventoryService::approveOpname($id);
+
+        return Reply::ok("$o->opname_number disetujui. Stok ".count($o->items).' varian sudah disesuaikan.');
+    }
+
+    public function rejectOpname(int $id)
+    {
+        $o = $this->findOpname($id);
+        $in = Input::validate(['rejection_reason' => ['required', 'string', 'max:255']]);
+        InventoryService::rejectOpname($id, $in['rejection_reason']);
+
+        return Reply::ok("$o->opname_number ditolak. Stok tidak berubah.");
     }
 
     public function transfers()
@@ -86,9 +132,14 @@ class InventoryController
     public function storeOpname()
     {
         $in = Input::validate(['rows' => ['required', 'array', 'min:1'], 'rows.*.variant_id' => ['required', 'integer', 'exists:product_variants,id'], 'rows.*.count' => ['required', 'numeric', 'min:0', 'max:1000000'], 'rows.*.reason' => ['nullable', 'string', 'max:100']], json: ['rows']);
-        $changed = InventoryService::opname(BranchContext::forWrite(), $in['rows']);
+        $id = InventoryService::submitOpname(BranchContext::forWrite(), $in['rows']);
+        if (! $id) {
+            return Reply::ok('Semua hitungan cocok dengan stok sistem. Tidak ada yang perlu disesuaikan.', route('stock.index'));
+        }
+        $o = Store::data()->opnames[$id];
+        $n = count($o->items);
 
-        return Reply::ok($changed ? "Stok opname tersimpan. $changed varian disesuaikan." : 'Stok opname tersimpan. Semua hitungan cocok.', route('stock.index'));
+        return Reply::ok($o->status === 'approved' ? "$o->opname_number disetujui. Stok $n varian sudah disesuaikan." : "$o->opname_number dikirim ke owner. Stok $n varian berubah setelah disetujui.", route('opnames.show', $id));
     }
 
     public function storeTransfer()

@@ -52,6 +52,8 @@ class DemoDataset
 
     public array $transfers = [];
 
+    public array $opnames = [];
+
     public array $movements = [];
 
     public array $supplierPrices = [];
@@ -273,8 +275,9 @@ class DemoDataset
                     }
                 }
             }
-            if ($day->day === 5 && in_array($day->month, [1, 4, 7, 10])) {
-                $this->reprice($day->copy());
+            // Owner menyesuaikan harga jual tiap bulan, kecuali produk yang harga belinya baru saja naik
+            if ($day->day === 5) {
+                $this->reprice($day->copy(), $day->diffInDays($this->today) < 31 ? $surge : []);
             }
 
             foreach ($pending as $k => $po) {
@@ -302,6 +305,7 @@ class DemoDataset
                 $this->opname($day->copy());
             }
         }
+        $this->opname($this->today->copy(), true);
         foreach (['invoices', 'purchases', 'payables', 'deliveries', 'transfers'] as $k) {
             $this->$k = array_reverse($this->$k, true);
         }
@@ -309,9 +313,12 @@ class DemoDataset
         $this->movements = array_reverse($this->movements);
     }
 
-    private function reprice(Carbon $day): void
+    private function reprice(Carbon $day, array $skip = []): void
     {
         foreach ($this->variants as $v) {
+            if (in_array($v->product_id, $skip)) {
+                continue;
+            }
             $new = ceil($v->average_cost_price / (1 - $v->target_margin_percent / 100) / 1000) * 1000;
             if ($new != $v->selling_price) {
                 $this->sellingPriceLogs[] = (object) ['variant' => $v, 'variant_id' => $v->id, 'old_price' => $v->selling_price, 'new_price' => $new, 'changed_at' => $day->copy()->setTime(9, 30), 'user' => $this->users[1]];
@@ -320,14 +327,31 @@ class DemoDataset
         }
     }
 
-    private function opname(Carbon $day): void
+    /** Opname lama sudah disetujui owner; yang $pending belum mengubah stok. */
+    private function opname(Carbon $day, bool $pending = false): void
     {
-        $b = $this->pick($this->branches);
+        $b = $pending ? $this->branches[1] : $this->pick($this->branches);
+        $items = [];
         foreach ($this->rng->pickArrayKeys($this->variants, 3) as $vid) {
             $diff = $this->pick([-2, -1, -1, 1]);
-            if ($this->stock[$b->id][$vid] + $diff >= 0) {
-                $note = $diff < 0 ? $this->pick(['Barang cacat / karat', 'Selisih hitung fisik']) : 'Selisih hitung fisik';
-                $this->move($b, $this->variants[$vid], 'adjustment', $diff, $day->copy()->setTime(16, 30), 'Stok opname', 'OPN-'.$day->format('ymd'), $note, 3);
+            $system = $this->stock[$b->id][$vid];
+            if ($system + $diff >= 0) {
+                $reason = $diff < 0 ? $this->pick(['Barang cacat / karat', 'Selisih hitung fisik']) : 'Selisih hitung fisik';
+                $items[] = (object) ['variant' => $this->variants[$vid], 'system_qty' => $system, 'counted_qty' => $system + $diff, 'diff' => $diff, 'reason' => $reason];
+            }
+        }
+        if (! $items) {
+            return;
+        }
+        $id = count($this->opnames) + 1;
+        $at = $pending ? Carbon::now()->subMinutes(95) : $day->copy()->setTime(16, 30);
+        $o = $this->opnames[$id] = (object) [
+            'id' => $id, 'branch_id' => $b->id, 'opname_number' => $this->number('OPN', $b, $at), 'status' => $pending ? 'pending' : 'approved', 'creator' => $this->users[3],
+            'decider' => $pending ? null : $this->users[1], 'created_at' => $at, 'decided_at' => $pending ? null : $day->copy()->setTime(17, 10), 'items' => $items,
+        ];
+        if (! $pending) {
+            foreach ($items as $i) {
+                $this->move($b, $i->variant, 'adjustment', $i->diff, $o->decided_at, 'Stok opname', $o->opname_number, $i->reason, 1);
             }
         }
     }
