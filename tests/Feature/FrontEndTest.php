@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Modules\Core\Data\Store;
 use App\Modules\Core\Support\Access;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -74,6 +75,31 @@ class FrontEndTest extends TestCase
         $this->post('/masuk', ['email' => 'owner@retailops.test', 'password' => config('retailops.demo_account_password')])->assertRedirect('/');
         $this->assertAuthenticated();
         $this->post('/keluar')->assertRedirect('/masuk');
+        $this->assertGuest();
+    }
+
+    public function test_demo_bisa_masuk_ke_dashboard_setiap_peran(): void
+    {
+        config(['retailops.demo_quick_login' => true]);
+        $this->get('/')->assertOk()->assertSee('Masuk sebagai')->assertSeeInOrder(array_values(User::ROLES));
+
+        foreach (['owner' => [self::OWNER, 'owner'], 'admin_kantor' => [self::ADMIN, 'admin'], 'kepala_gudang' => [self::GUDANG, 'warehouse'], 'sales' => [self::SALES, 'sales']] as $role => [$id, $view]) {
+            $this->post(route('login.demo'), ['role' => $role])->assertRedirect('/');
+            $this->assertAuthenticatedAs(User::findOrFail($id));
+            $this->get('/')->assertOk()->assertViewIs('dashboard.'.$view);
+            $this->post('/keluar')->assertRedirect('/masuk');
+        }
+    }
+
+    public function test_login_demo_membatasi_peran_dan_akun_yang_bisa_masuk(): void
+    {
+        $this->get('/')->assertDontSee('Masuk sebagai');
+        $this->post(route('login.demo'), ['role' => 'owner'])->assertNotFound();
+
+        config(['retailops.demo_quick_login' => true]);
+        $this->postJson(route('login.demo'), ['role' => 'invalid'])->assertUnprocessable()->assertJsonValidationErrors('role');
+        User::findOrFail(self::OWNER)->update(['is_active' => false]);
+        $this->from('/')->post(route('login.demo'), ['role' => 'owner'])->assertRedirect('/')->assertSessionHasErrors('demo');
         $this->assertGuest();
     }
 

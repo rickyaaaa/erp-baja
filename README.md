@@ -29,6 +29,8 @@ Perintah ini **menghapus semua isi database** lalu mengisi 12 bulan data contoh 
 
 Seeder menggunakan `DEMO_ACCOUNT_PASSWORD` sebagai password awal akun contoh. Aplikasi tidak menampilkan nilainya di halaman masuk.
 
+Untuk membuka keempat dashboard contoh langsung dari layar login, atur `DEMO_QUICK_LOGIN=true` pada `.env` demo. Tombol masuk memakai akun contoh yang aktif dan memiliki peran sesuai pilihan.
+
 | Email | Peran |
 |---|---|
 | owner@retailops.test | Owner |

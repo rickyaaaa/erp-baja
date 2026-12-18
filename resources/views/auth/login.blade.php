@@ -4,7 +4,7 @@
             <x-logo />
             <div class="my-auto w-full max-w-[360px] py-12 lg:mx-auto">
                 <h1 class="text-2xl tracking-[-0.02em]">Masuk ke akun Anda</h1>
-                <p class="mt-1.5 text-ink-2">Gunakan email dan password dari pemilik toko.</p>
+                <p class="mt-1.5 text-ink-2">{{ $accounts ? 'Pilih peran demo di bawah untuk langsung masuk.' : 'Gunakan email dan password dari pemilik toko.' }}</p>
 
                 <form method="post" action="{{ route('login.attempt') }}" class="mt-7 space-y-4" data-validate novalidate>
                     @csrf
@@ -20,15 +20,18 @@
                 <p class="mt-4 text-sm"><a class="link" href="{{ route('password.request') }}">Lupa password?</a></p>
 
                 @if ($accounts)
-                    <div class="mt-9 border-t border-line pt-5">
-                        <h2 class="text-sm">Akun contoh</h2>
-                        <p class="mt-0.5 text-sm text-ink-2">Pilih peran untuk mengisi email, lalu masukkan password akun contoh.</p>
+                    <form method="post" action="{{ route('login.demo') }}" class="mt-9 border-t border-line pt-5" aria-labelledby="demo-login-heading">
+                        @csrf
+                        <h2 id="demo-login-heading" class="text-sm">Masuk sebagai</h2>
+                        @error('demo')
+                            <p class="mt-2 text-sm" role="alert">{{ $message }}</p>
+                        @enderror
                         <div class="mt-3 grid grid-cols-2 gap-2">
                             @foreach ($accounts as $account)
-                                <button type="button" class="btn btn-secondary" data-email="{{ $account['email'] }}" onclick="this.closest('main').querySelector('#email').value = this.dataset.email; document.getElementById('password').focus()">{{ App\Models\User::ROLES[$account['role']] }}</button>
+                                <x-button type="submit" name="role" value="{{ $account['role'] }}">{{ App\Models\User::ROLES[$account['role']] }}</x-button>
                             @endforeach
                         </div>
-                    </div>
+                    </form>
                 @endif
             </div>
         </div>

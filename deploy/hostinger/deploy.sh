@@ -37,7 +37,7 @@ if [[ -f $attempt_file && $(<"$attempt_file") == "$revision" ]] \
     exit 0
 fi
 
-exec > >(tee -a "$deployment/deploy.log") 2>&1
+exec >> "$deployment/deploy.log" 2>&1
 git -C "$state" fetch --no-tags origin refs/heads/main
 revision=$(git -C "$state" rev-parse FETCH_HEAD)
 printf '\n%s Deploying %s\n' "$(date -u +%FT%TZ)" "$revision"

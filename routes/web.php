@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->controller(AuthController::class)->group(function () {
     Route::get('masuk', 'login')->name('login');
     Route::post('masuk', 'attempt')->name('login.attempt');
+    Route::post('masuk/demo', 'demo')->name('login.demo');
     Route::view('lupa-password', 'auth.forgot')->name('password.request');
 });
 

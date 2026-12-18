@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Http;
 
+use App\Models\User;
 use App\Modules\Core\Data\Ledger;
 use App\Modules\Core\Data\Store;
 use App\Modules\Core\Demo\DemoDataset;
@@ -16,7 +17,7 @@ class AuthController
 {
     public function login()
     {
-        return view('auth.login', ['accounts' => app()->isProduction() ? [] : DemoDataset::ACCOUNTS]);
+        return view('auth.login', ['accounts' => config('retailops.demo_quick_login') ? DemoDataset::ACCOUNTS : []]);
     }
 
     public function attempt(Request $request)
@@ -39,11 +40,39 @@ class AuthController
             throw ValidationException::withMessages(['email' => 'Akun ini dinonaktifkan. Hubungi pemilik toko.']);
         }
         RateLimiter::clear($key);
+        $this->recordLogin($request);
+
+        return redirect()->intended(route('dashboard'));
+    }
+
+    public function demo(Request $request)
+    {
+        abort_unless(config('retailops.demo_quick_login'), 404);
+
+        $emailsByRole = array_column(DemoDataset::ACCOUNTS, 'email', 'role');
+        $role = $request->validate(['role' => ['required', 'string', Rule::in(array_keys($emailsByRole))]])['role'];
+        $user = User::query()->where('email', $emailsByRole[$role])
+            ->where('role', $role)
+            ->where('is_active', true)
+            ->where('must_change_password', false)
+            ->first();
+
+        if ($user === null) {
+            return back()->withErrors(['demo' => 'Akun demo ini sedang tidak tersedia. Pilih peran lain.']);
+        }
+
+        Auth::login($user);
+        $this->recordLogin($request);
+        $request->session()->forget('url.intended');
+
+        return redirect()->route('dashboard');
+    }
+
+    private function recordLogin(Request $request): void
+    {
         $request->session()->regenerate();
         $request->user()->update(['last_login_at' => now(), 'last_login_ip' => $request->ip()]);
         Ledger::audit('login', null, null, 'Sesi aplikasi');
-
-        return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request)

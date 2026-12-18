@@ -5,6 +5,7 @@ return [
     // Mati: aplikasi bekerja sebagai satu toko dan semua fitur cabang disembunyikan
     'multi_branch' => (bool) env('MULTI_BRANCH', false),
     'demo_account_password' => env('DEMO_ACCOUNT_PASSWORD'),
+    'demo_quick_login' => (bool) env('DEMO_QUICK_LOGIN', false),
     'company' => [
         'name' => 'CV Baja Contoh Mandiri',
         'address' => 'Jl. Contoh Industri No. 18, Cikarang Utara, Bekasi 17530',
