@@ -57,11 +57,13 @@ Aplikasi berjalan sebagai **satu toko**. Menu cabang, transfer stok, dan laporan
 
 ## Deploy Hostinger
 
-Cron Hostinger memeriksa `main` di GitHub setiap menit dan membangun versi baru di direktori privat. Launcher memverifikasi commit yang aktif melalui `/up` dan menulis log ke `~/apps/erp-baja-deploy/deploy.log`. Push yang berdekatan dapat digantikan oleh commit terbaru. Jika pemeriksaan setelah aktivasi gagal, launcher mengaktifkan kembali versi sebelumnya.
+Push ke `main` atau merge pull request memicu **ERP Baja CI/CD** di GitHub Actions. Workflow menjalankan tes Laravel dengan SQLite in-memory dan build Vite. Setelah keduanya lulus, workflow memperbarui branch `deploy/production` ke commit yang sudah diuji. Claude, Codex, dan Git biasa memakai alur yang sama selama perubahan sudah dipush ke GitHub.
+
+Cron Hostinger memeriksa `deploy/production` setiap menit, menyiapkan versi baru di direktori privat, lalu memverifikasi commit yang aktif melalui `/up`. Log disimpan di `~/apps/erp-baja-deploy/deploy.log`. Jika pemeriksaan setelah aktivasi gagal, launcher mengaktifkan kembali versi sebelumnya.
 
 `.env`, database SQLite, serta direktori `storage` tetap berada di `~/apps/erp-baja`. Setiap deploy membuat dan memeriksa backup SQLite di `~/apps/erp-baja-deploy/backups` sebelum mengaktifkan versi baru. Deploy berhenti jika ada migrasi database yang tertunda. Untuk perubahan skema, lakukan migrasi terpisah dengan backup yang sudah diperiksa. Cron akan mencoba kembali sesudah jeda percobaan lima menit. Jangan menjalankan seeder pada database situs yang sudah terisi.
 
-File `deploy/hostinger/deploy.sh` dipasang sebagai launcher privat di `~/apps/erp-baja-deploy/deploy.sh`. File `deploy/hostinger/index.php` dipasang sebagai pengarah rilis di `public_html/index.php`. Perubahan pada kedua file infrastruktur tersebut diterapkan lewat SSH secara terpisah. Kode aplikasi dan aset Vite mengikuti branch `main`.
+File `deploy/hostinger/deploy.sh` dipasang sebagai launcher privat di `~/apps/erp-baja-deploy/deploy.sh`. File `deploy/hostinger/index.php` dipasang sebagai pengarah rilis di `public_html/index.php`. Perubahan pada kedua file infrastruktur tersebut diterapkan lewat SSH secara terpisah.
 
 ## Sebelum dipakai sungguhan
 

@@ -1,0 +1,62 @@
+name: ERP Baja CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erp-baja-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Test Laravel and build Vite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Install locked dependencies
+        run: |
+          composer install --no-interaction --prefer-dist
+          npm ci --no-audit --no-fund
+
+      - name: Build frontend assets
+        run: npm run build
+
+      - name: Test with an isolated SQLite database
+        run: |
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+          mkdir -p tests/Unit
+          php artisan test
+
+  publish:
+    name: Mark the verified commit for Hostinger
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Publish the verified main commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          main=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ ${main%%$'\t'*} != "$GITHUB_SHA" ]]; then
+            echo 'A newer push replaced this build.'
+            exit 0
+          fi
+          git push origin "$GITHUB_SHA:refs/heads/deploy/production"

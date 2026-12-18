@@ -10,6 +10,7 @@ php=/opt/alt/php83/usr/bin/php
 export PATH="/opt/alt/alt-nodejs22/root/usr/bin:$PATH"
 database="$state/database/database.sqlite"
 environment="$state/.env"
+approved_ref=refs/heads/deploy/production
 
 exec 9>"$deployment/deploy.lock"
 flock -n 9 || exit 0
@@ -19,7 +20,8 @@ flock -n 9 || exit 0
 [[ $(stat -c '%a' "$environment") == 600 && $(stat -c '%a' "$database") == 600 ]]
 [[ $(git -C "$state" remote get-url origin) == https://github.com/rickyaaaa/erp-baja.git ]]
 
-remote=$(git -C "$state" ls-remote --exit-code origin refs/heads/main)
+remote=$(git -C "$state" ls-remote origin "$approved_ref")
+[[ -n $remote ]] || exit 0
 revision=${remote%%$'\t'*}
 [[ $revision =~ ^[a-f0-9]{40}$ ]]
 previous=$(readlink "$deployment/current")
@@ -38,8 +40,12 @@ if [[ -f $attempt_file && $(<"$attempt_file") == "$revision" ]] \
 fi
 
 exec >> "$deployment/deploy.log" 2>&1
-git -C "$state" fetch --no-tags origin refs/heads/main
+git -C "$state" fetch --no-tags origin "$approved_ref"
 revision=$(git -C "$state" rev-parse FETCH_HEAD)
+if ! git -C "$state" merge-base --is-ancestor "$active" "$revision"; then
+    echo 'The verified commit is not a forward update from the active release.' >&2
+    exit 1
+fi
 printf '\n%s Deploying %s\n' "$(date -u +%FT%TZ)" "$revision"
 printf '%s\n' "$revision" > "$attempt_file"
 release=$(mktemp -d "$deployment/releases/$revision.XXXXXX")
